@@ -11,18 +11,14 @@
 // the file holds precisely one Unicode scalar before exiting.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
 
 // U+1FAAB LOW BATTERY — the wallet, out of charge.
 const GLYPH = "\u{1FAAB}";
 const GLYPH_CODE_POINT = 0x1faab;
 
 function entryFile(): string {
-  const here = dirname(fileURLToPath(import.meta.url));
   const dir = process.env.MAKEFUN_OUTPUT_DIR || "/output";
-  const target = resolve(dir, "entry.txt");
-  void here; // paths are absolute by construction; the repo dir is unused.
-  return target;
+  return resolve(dir, "entry.txt");
 }
 
 function render(): string {
@@ -31,7 +27,13 @@ function render(): string {
 }
 
 function guardContents(path: string): void {
-  const text = readFileSync(path, "utf8");
+  const bytes = readFileSync(path);
+  const text = bytes.toString("utf8");
+  // The glyph is one scalar but four UTF-8 bytes; a byte-exact file is
+  // 4 bytes of glyph plus 1 byte of newline, nothing else.
+  if (bytes.length !== Buffer.byteLength(GLYPH, "utf8") + 1) {
+    throw new Error(`entry must be ${Buffer.byteLength(GLYPH, "utf8") + 1} bytes, found ${bytes.length}`);
+  }
   const scalars = [...text.replace(/\n$/, "")];
   if (scalars.length !== 1) {
     throw new Error(`entry must be a single emoji, found ${scalars.length} scalars`);
